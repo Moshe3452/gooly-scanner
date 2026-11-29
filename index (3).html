@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>סורק שמות</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Arial,sans-serif;background:#111;color:#fff;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+#cam{position:relative;height:50vh;background:#000;flex:none}
+#video{width:100%;height:100%;object-fit:cover}
+#guide{position:absolute;left:10%;right:10%;top:30%;height:40%;border:3px solid #25d366;border-radius:12px;pointer-events:none}
+#start{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:70%;padding:18px;font-size:20px}
+#panel{flex:1;display:flex;flex-direction:column;padding:12px;gap:10px;min-height:0}
+#msg{font-size:18px;min-height:1.6em;color:#25d366;font-weight:600}
+#count{color:#aaa;font-size:14px}
+#list{flex:1;overflow:auto;margin:0;padding:0;list-style:none;background:#1c1c1c;border-radius:10px;min-height:0}
+#list li{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #2a2a2a;font-size:17px}
+#list li span{flex:1}
+#list li .x{background:none;border:0;color:#e55;font-size:18px;padding:4px 8px;cursor:pointer}
+#list li .n{color:#777;font-size:14px;min-width:24px}
+#row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+button,a.btn{font-family:inherit;font-size:16px;border:0;border-radius:10px;padding:14px 10px;background:#25d366;color:#000;font-weight:700;text-align:center;text-decoration:none;cursor:pointer;display:block}
+button.gray,a.gray{background:#444;color:#fff}
+button.red{background:#7a2a2a;color:#fff}
+.off{opacity:.4;pointer-events:none}
+#c{display:none}
+[hidden]{display:none !important}
+</style>
+</head>
+<body>
+<div id="cam">
+  <video id="video" playsinline muted></video>
+  <div id="guide"></div>
+  <button id="start">▶ התחל סריקה</button>
+  <input id="zoom" type="range" min="1" max="3" step="0.1" value="1" aria-label="זום" style="position:absolute;left:10%;right:10%;bottom:12px;width:80%;display:none;accent-color:#25d366">
+  <button id="torch" class="gray" style="position:absolute;top:10px;left:10px;padding:10px 12px;display:none">🔦 פלאש</button>
+</div>
+
+<div id="panel">
+  <div id="msg">לחץ "התחל סריקה" ולאחר מכן כוון את השם למסגרת</div>
+  <div id="count"></div>
+  <ol id="list"></ol>
+  <div id="row">
+    <button id="copy">📋 העתק רשימה</button>
+    <a class="btn gray" id="wa" href="#" target="_blank" rel="noopener">💬 לוואטסאפ</a>
+    <button class="gray" id="pause">⏸ השהה</button>
+    <button class="red" id="clear">נקה הכל</button>
+  </div>
+</div>
+
+<canvas id="c"></canvas>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const KEY = 'hebrewNamesFast.v1';
+const HEB = /[֐-׿]/;
+const SKIP = /מקבל|קומה|דירה|שימינג|תודה|להתקשר|משלוח|תכשיט|ג'ולי/;
+
+let names = [];
+try { names = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { names = []; }
+
+let actx = null, stream = null, worker = null, ocrP = null;
+let running = false, paused = false, cooldownUntil = 0;
+let candidate = '', hits = 0, lastShown = '';
+
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(names)); } catch (e) {} }
+function setMsg(t){ $('#msg').textContent = t; }
+function clean(s){ return (s || '').replace(/[^֐-׿a-zA-Z'\- ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+function beep(){
+  try {
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.frequency.value = 1900;
+    g.gain.value = 0.3;
+    o.connect(g); g.connect(actx.destination);
+    o.start(); o.stop(actx.currentTime + 0.12);
+  } catch (e) {}
+  if (navigator.vibrate) navigator.vibrate(80);
+}
+
+function getOCR(){
+  if (!window.Tesseract) throw new Error('מנוע הזיהוי לא נטען. בדוק חיבור לאינטרנט.');
+  if (!ocrP) {
+    setMsg('טוען מנוע זיהוי (פעם ראשונה בלבד)…');
+    ocrP = Tesseract.createWorker('heb', 1, {
+      langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/heb/4.0.0_best_int'
+    }).catch(err => { ocrP = null; throw err; });
+  }
+  return ocrP;
+}
+
+// Name right after the "שם מקבל" label
+function extractName(text){
+  const raw = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
+  // Option 1: the recipient name sits right above the phone number
+  const p = raw.findIndex(l => /0\d{8,9}/.test(l.replace(/[\s\-]/g, '')));
+  if (p > 0) {
+    for (let j = p - 1; j >= Math.max(0, p - 3); j--) {
+      if (/\d/.test(raw[j])) continue;
+      const c = clean(raw[j]);
+      if (c.length > 1 && HEB.test(c) && !SKIP.test(c) && !/טלפ/.test(c)) return c;
+    }
+  }
+  // Option 2: the "שם מקבל" label and the line after it
+  const i = raw.findIndex(l => /מקב/.test(l));
+  if (i === -1) return '';
+  const inline = clean(raw[i].split('מקב').pop());
+  if (inline && HEB.test(inline) && inline.length > 1) return inline;
+  for (let j = i + 1; j < Math.min(raw.length, i + 3); j++) {
+    if (/\d/.test(raw[j])) continue;
+    const c = clean(raw[j]);
+    if (c && HEB.test(c) && !SKIP.test(c) && c.length > 1) return c;
+  }
+  return '';
+}
+
+function frameToCanvas(){
+  const v = $('#video'), c = $('#c'), ctx = c.getContext('2d', { willReadFrequently: true });
+  const vw = v.videoWidth, vh = v.videoHeight;
+  const sx = vw * 0.1, sy = vh * 0.15, sw = vw * 0.8, sh = vh * 0.7;
+  const s = Math.min(1, 1000 / sw);
+  c.width = Math.round(sw * s);
+  c.height = Math.round(sh * s);
+  ctx.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+  const d = ctx.getImageData(0, 0, c.width, c.height), p = d.data;
+  let sum = 0;
+  for (let i = 0; i < p.length; i += 4) {
+    const g = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+    p[i] = p[i + 1] = p[i + 2] = g; sum += g;
+  }
+  const mean = sum / (p.length / 4);
+  for (let i = 0; i < p.length; i += 4) {
+    const g = Math.min(255, Math.max(0, (p[i] - mean) * 1.6 + mean));
+    p[i] = p[i + 1] = p[i + 2] = g;
+  }
+  ctx.putImageData(d, 0, 0);
+  return c;
+}
+
+function accept(name){
+  if (names.includes(name)) {
+    if (lastShown !== name) { setMsg('כבר ברשימה: ' + name); lastShown = name; }
+    cooldownUntil = Date.now() + 1200;
+    return;
+  }
+  names.push(name);
+  save();
+  render();
+  beep();
+  lastShown = name;
+  setMsg('נוסף ✔ ' + name);
+  cooldownUntil = Date.now() + 1500;
+}
+
+function handle(text){
+  const name = extractName(text);
+  if (!name) { candidate = ''; hits = 0; return; }
+  if (name === candidate) hits++;
+  else { candidate = name; hits = 1; }
+  // Accept only after the same name is read in two frames in a row
+  if (hits >= 2) {
+    accept(name);
+    candidate = ''; hits = 0;
+  }
+}
+
+async function loop(){
+  while (running) {
+    if (paused || Date.now() < cooldownUntil || !$('#video').videoWidth) {
+      await sleep(120);
+      continue;
+    }
+    try {
+      const { data } = await worker.recognize(frameToCanvas());
+      handle(data.text || '');
+    } catch (e) {
+      setMsg('שגיאה בזיהוי: ' + (e.message || e));
+      await sleep(800);
+    }
+  }
+}
+
+$('#start').onclick = async () => {
+  $('#start').disabled = true;
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    await actx.resume();
+    setMsg('מפעיל מצלמה…');
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } }, audio: false
+    });
+    const v = $('#video');
+    v.srcObject = stream;
+    await v.play();
+    $('#start').hidden = true;
+    // Flash on by default when the phone supports it
+    const caps = (stream.getVideoTracks()[0].getCapabilities && stream.getVideoTracks()[0].getCapabilities()) || {};
+    if (caps.torch) {
+      $('#torch').style.display = 'block';
+      await setTorch(true);
+    }
+    // Zoom slider, only when the phone camera supports zoom
+    const zt = stream.getVideoTracks()[0];
+    const zc = (zt.getCapabilities && zt.getCapabilities()) || {};
+    if (zc.zoom) {
+      const z = $('#zoom');
+      z.min = zc.zoom.min;
+      z.max = zc.zoom.max;
+      z.step = zc.zoom.step || 0.1;
+      z.value = zc.zoom.min;
+      z.style.display = 'block';
+      z.oninput = () => zt.applyConstraints({ advanced: [{ zoom: Number(z.value) }] }).catch(() => {});
+    }
+    worker = await getOCR();
+    running = true;
+    setMsg('סורק… כוון את השם למסגרת');
+    loop();
+  } catch (e) {
+    $('#start').disabled = false;
+    setMsg('שגיאה: ' + (e.message || e));
+  }
+};
+
+/* ---------- Flash ---------- */
+let torchOn = false;
+async function setTorch(on){
+  const track = stream && stream.getVideoTracks()[0];
+  if (!track) return;
+  try {
+    await track.applyConstraints({ advanced: [{ torch: on }] });
+    torchOn = on;
+  } catch (e) {
+    torchOn = false;
+  }
+  $('#torch').style.background = torchOn ? '#ffd54a' : '#444';
+  $('#torch').style.color = torchOn ? '#000' : '#fff';
+}
+$('#torch').onclick = () => setTorch(!torchOn);
+
+/* ---------- List ---------- */
+function render(){
+  const ol = $('#list');
+  ol.innerHTML = '';
+  names.forEach((n, i) => {
+    const li = document.createElement('li');
+    const num = document.createElement('span'); num.className = 'n'; num.textContent = (i + 1) + '.';
+    const nm = document.createElement('span'); nm.textContent = n;
+    const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕';
+    x.setAttribute('aria-label', 'מחק');
+    x.onclick = () => { names.splice(i, 1); save(); render(); };
+    li.append(num, nm, x);
+    ol.append(li);
+  });
+  const has = names.length > 0;
+  $('#count').textContent = has ? names.length + ' שמות ברשימה' : 'הרשימה ריקה';
+  $('#copy').classList.toggle('off', !has);
+  const wa = $('#wa');
+  wa.href = has ? 'https://wa.me/?text=' + encodeURIComponent(names.join('\n')) : '#';
+  wa.classList.toggle('off', !has);
+}
+
+async function copyList(){
+  const text = names.join('\n');
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
+  if (!ok) {
+    const t = document.createElement('textarea');
+    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
+    document.body.append(t); t.select();
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    t.remove();
+  }
+  setMsg(ok ? 'הרשימה הועתקה ✔' : 'ההעתקה נכשלה');
+}
+
+$('#copy').onclick = copyList;
+
+$('#pause').onclick = () => {
+  paused = !paused;
+  $('#pause').textContent = paused ? '▶ המשך' : '⏸ השהה';
+  if (running) setMsg(paused ? 'הסריקה מושהית' : 'סורק… כוון את השם למסגרת');
+};
+
+let clearArmed = false;
+$('#clear').onclick = () => {
+  const b = $('#clear');
+  if (!names.length) return;
+  if (!clearArmed) {
+    clearArmed = true;
+    b.textContent = 'לחץ שוב לאישור';
+    setTimeout(() => { clearArmed = false; b.textContent = 'נקה הכל'; }, 3000);
+    return;
+  }
+  names = []; save(); render();
+  clearArmed = false; b.textContent = 'נקה הכל';
+  setMsg('הרשימה נוקתה');
+};
+
+render();
+</script>
+</body>
+</html>
