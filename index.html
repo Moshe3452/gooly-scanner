@@ -5,95 +5,244 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>סורק שמות</title>
 <style>
+:root{--bg:#0b0d10;--card:#14181f;--line:#222832;--ink:#f2f4f7;--muted:#7d8694;--green:#25d366;--teal:#0f7a6e;--gold:#f5c542;--red:#f2555a}
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,-apple-system,Arial,sans-serif;background:#111;color:#fff;height:100vh;display:flex;flex-direction:column;overflow:hidden}
-#cam{position:relative;height:50vh;background:#000;flex:none}
-#video{width:100%;height:100%;object-fit:cover}
-#guide{position:absolute;left:10%;right:10%;top:30%;height:40%;border:3px solid #25d366;border-radius:12px;pointer-events:none}
-#start{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:70%;padding:18px;font-size:20px}
-#panel{flex:1;display:flex;flex-direction:column;padding:12px;gap:10px;min-height:0}
-#msg{font-size:18px;min-height:1.6em;color:#25d366;font-weight:600}
-#raw{font-size:12px;color:#888;direction:rtl;min-height:2.4em;word-break:break-word}
-#zoomBar{position:absolute;left:0;right:0;bottom:10px;display:flex;justify-content:center;gap:10px}
-.zb{padding:8px 16px;border-radius:999px;border:0;background:#222;color:#fff;font-weight:700;font-size:15px;cursor:pointer;opacity:.9}
-.zb.on{background:#ffd54a;color:#000}
-#count{color:#aaa;font-size:14px}
-#list{flex:1;overflow:auto;margin:0;padding:0;list-style:none;background:#1c1c1c;border-radius:10px;min-height:0}
-#list li{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #2a2a2a;font-size:17px}
-#list li span{flex:1}
-#list li .x{background:none;border:0;color:#e55;font-size:18px;padding:4px 8px;cursor:pointer}
-#list li .n{color:#777;font-size:14px;min-width:24px}
-#row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-button,a.btn{font-family:inherit;font-size:16px;border:0;border-radius:10px;padding:14px 10px;background:#25d366;color:#000;font-weight:700;text-align:center;text-decoration:none;cursor:pointer;display:block}
-button.gray,a.gray{background:#444;color:#fff}
-button.red{background:#7a2a2a;color:#fff}
-.off{opacity:.4;pointer-events:none}
-#c{display:none}
 [hidden]{display:none !important}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;overflow:hidden}
+
+/* Top bar */
+.top{flex:none;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--line)}
+.brand{font-size:16px;font-weight:800;letter-spacing:.2px}
+.live{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);padding:6px 12px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+.live i{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.live.on{color:var(--ink)}
+.live.on i{background:var(--green);box-shadow:0 0 0 4px rgba(37,211,102,.18)}
+
+/* Camera */
+#cam{position:relative;flex:0 0 42vh;background:#000;overflow:hidden;border-radius:0 0 24px 24px}
+#video{width:100%;height:100%;object-fit:cover;display:block}
+#guide{position:absolute;left:10%;right:10%;top:22%;bottom:22%;box-shadow:0 0 0 999px rgba(0,0,0,.35);transition:box-shadow .2s;pointer-events:none}
+#cam.hit #guide{box-shadow:0 0 0 999px rgba(245,197,66,.25)}
+.c{position:absolute;width:26px;height:26px;border:0;border-style:solid;border-color:var(--green);transition:border-color .2s}
+.tl{top:-2px;left:-2px;border-width:3px 0 0 3px;border-radius:12px 0 0 0}
+.tr{top:-2px;right:-2px;border-width:3px 3px 0 0;border-radius:0 12px 0 0}
+.bl{bottom:-2px;left:-2px;border-width:0 0 3px 3px;border-radius:0 0 0 12px}
+.br{bottom:-2px;right:-2px;border-width:0 3px 3px 0;border-radius:0 0 12px 0}
+#cam.hit .c{border-color:var(--gold)}
+#hint{position:absolute;top:10px;left:0;right:0;text-align:center;font-size:14px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+#start{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--green);color:#052112;border:0;border-radius:999px;padding:16px 28px;font-size:20px;font-weight:800;font-family:inherit;box-shadow:0 8px 24px rgba(0,0,0,.45);cursor:pointer;white-space:nowrap}
+#start:disabled{opacity:.6}
+.chip{position:absolute;background:rgba(20,22,28,.75);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:8px 14px;font-size:15px;font-family:inherit;font-weight:700;backdrop-filter:blur(6px);cursor:pointer;z-index:2}
+.chip.on{background:var(--gold);color:#000;border-color:var(--gold)}
+#flash{top:12px;left:12px}
+#zoomBar{display:flex;justify-content:center;gap:8px;padding:12px 14px 0;flex:none}
+.zb{background:rgba(20,22,28,.75);color:#fff;border:1px solid rgba(255,255,255,.2);border-radius:999px;padding:8px 14px;min-width:48px;font-size:14px;font-weight:700;font-family:inherit;backdrop-filter:blur(6px);cursor:pointer}
+.zb.on{background:var(--gold);color:#000;border-color:var(--gold)}
+
+/* Feedback toast, shown over the camera */
+#toast{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);max-width:86%;padding:8px 16px;border-radius:999px;background:rgba(11,13,16,.88);border:1px solid var(--line);font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(6px);z-index:2}
+#toast.ok{color:var(--green);border-color:rgba(37,211,102,.5)}
+#toast.warn{color:var(--gold);border-color:rgba(245,197,66,.5)}
+#toast.err{color:var(--red);border-color:rgba(242,85,90,.5)}
+
+/* Panel */
+#panel{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px 14px 0;gap:12px}
+.head{display:flex;justify-content:space-between;align-items:center}
+.head h2{margin:0;font-size:17px;font-weight:700;display:flex;align-items:center;gap:8px}
+#total{background:var(--line);border-radius:999px;padding:2px 10px;font-size:14px;color:var(--ink)}
+.ghost{background:none;border:0;color:var(--red);padding:8px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}
+#clear{grid-column:1 / -1;justify-self:center}
+
+#list{list-style:none;margin:0;padding:0 2px 8px 0;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+#list li{flex:none;display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px 10px 8px 12px}
+#list li.dup{border-color:rgba(245,197,66,.5)}
+.num{flex:none;width:28px;height:28px;border-radius:50%;background:var(--line);color:var(--muted);display:grid;place-items:center;font-size:13px;font-weight:700}
+.nm{flex:1;min-width:0;font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.badge{flex:none;font-size:11px;font-weight:700;color:#000;background:var(--gold);border-radius:999px;padding:2px 8px}
+.edit{flex:1;min-width:0;font-size:17px;padding:8px 10px;border-radius:10px;border:1px solid var(--green);background:#0e1116;color:var(--ink);font-family:inherit}
+.ib{flex:none;width:44px;height:44px;border-radius:12px;border:0;background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center}
+.ib:hover{background:var(--line);color:var(--ink)}
+.ib.del:hover{background:rgba(242,85,90,.12);color:var(--red)}
+.ib svg,.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#empty{color:var(--muted);text-align:center;padding:28px 0;font-size:15px}
+#status{text-align:center;color:var(--green);font-weight:700;font-size:16px;min-height:1.5em}
+#status.warn{color:var(--gold)}
+#rawBox summary{font-size:12px;color:var(--muted);cursor:pointer}
+#raw{font-size:12px;color:var(--muted);direction:rtl;word-break:break-word;padding:6px 0}
+
+/* Footer */
+#foot{flex:none;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+.btn{border:0;border-radius:12px;min-height:50px;padding:12px 8px;font-size:16px;font-weight:700;font-family:inherit;letter-spacing:.1px;text-align:center;text-decoration:none;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;transition:filter .15s}
+.btn:hover{filter:brightness(1.08)}
+.btn svg{margin:0}
+.btn.primary{background:var(--green);color:#052112}
+.btn.wa{background:var(--green);color:#052112}
+.btn.sec{background:#e8ecf1;color:#0b0d10}
+.btn.gray{background:var(--line);color:var(--ink);grid-column:1 / -1}
+.btn.danger{background:var(--red);color:#fff}
+.off{opacity:.4;pointer-events:none}
+
+/* Confirm dialog */
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.mcard{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;width:100%;max-width:360px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.mcard h3{margin:0 0 6px;font-size:18px}
+.mcard p{margin:0 0 16px;color:var(--muted);font-size:15px;line-height:1.5}
+.mbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 </style>
 </head>
 <body>
-<div id="cam">
+
+<header class="top">
+  <span class="brand">סורק שמות</span>
+  <span class="live" id="live"><i></i><span id="liveText">לא פעיל</span></span>
+</header>
+
+<section id="cam">
   <video id="video" playsinline muted></video>
-  <div id="guide"></div>
-  <button id="start">▶ התחל סריקה</button>
+  <div id="guide">
+    <i class="c tl"></i><i class="c tr"></i><i class="c bl"></i><i class="c br"></i>
+    <span id="hint" hidden>כוון את השם לתוך המסגרת</span>
+  </div>
+  <div id="toast" hidden></div>
+  <button id="flash" class="chip" hidden>🔦 פלאש</button>
   <div id="zoomBar">
     <button class="zb" data-z="1">x1</button>
-    <button class="zb" data-z="2">x2</button>
+    <button class="zb on" data-z="2">x2</button>
     <button class="zb" data-z="3">x3</button>
   </div>
-  <button id="torch" class="gray" style="position:absolute;top:10px;left:10px;padding:10px 12px;display:none">🔦 פלאש</button>
+  <button id="start">▶ התחל סריקה</button>
+</section>
+
+<div id="zoomBar">
+  <button class="zb" data-z="1">x1</button>
+  <button class="zb on" data-z="2">x2</button>
+  <button class="zb" data-z="3">x3</button>
 </div>
 
-<div id="panel">
-  <div id="msg">לחץ "התחל סריקה" ולאחר מכן כוון את השם למסגרת</div>
-  <div id="raw"></div>
-  <div id="count"></div>
+<section id="panel">
+  <div id="status">לחץ "התחל סריקה" וכוון את השם למסגרת</div>
+  <details id="rawBox">
+    <summary>מה נקרא</summary>
+    <div id="raw"></div>
+  </details>
+  <div class="head">
+    <h2>הרשימה <span id="total">0</span></h2>
+  </div>
   <ol id="list"></ol>
-  <div id="row">
-    <button id="copy">📋 העתק רשימה</button>
-    <a class="btn gray" id="wa" href="#" target="_blank" rel="noopener">💬 לוואטסאפ</a>
-    <button class="gray" id="pause">⏸ השהה</button>
-    <button class="red" id="clear">נקה הכל</button>
+  <div id="empty">הרשימה ריקה. סרוק מדבקה כדי להתחיל.</div>
+</section>
+
+<footer id="foot">
+  <button id="copy" class="btn sec"></button>
+  <a id="wa" class="btn wa" href="#" target="_blank" rel="noopener"></a>
+  <button id="pause" class="btn gray"></button>
+  <button id="clear" class="ghost">נקה הכל</button>
+</footer>
+
+<div id="modal" hidden>
+  <div class="mcard" role="dialog" aria-modal="true">
+    <h3 id="mTitle"></h3>
+    <p id="mText"></p>
+    <div class="mbtns">
+      <button id="mCancel" class="btn sec"></button>
+      <button id="mOk" class="btn primary"></button>
+    </div>
   </div>
 </div>
 
-<canvas id="c"></canvas>
+<canvas id="c" hidden></canvas>
 
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const KEY = 'hebrewNamesFast.v1';
 const HEB = /[֐-׿]/;
-const SKIP = /מקבל|קומה|דירה|שימינג|תודה|להתקשר|משלוח|תכשיט|ג'ולי/;
+const SKIP = /מקבל|קומה|דירה|שימינג|תודה|להתקשר|משלוח|תכשיט|ג'ולי|טלפ/;
 
+const ICON_PEN = '<svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
+const ICON_X = '<svg viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
+const ICON_COPY = '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>';
+const ICON_CHAT = '<svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20l1.2-4.6A8.5 8.5 0 1 1 21 11.5z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg>';
+const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z"/></svg>';
+
+// Each entry: { n: name, dup: true if the user confirmed a repeated name }
 let names = [];
-try { names = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { names = []; }
+try {
+  names = (JSON.parse(localStorage.getItem(KEY)) || [])
+    .map(x => typeof x === 'string' ? { n: x, dup: false } : x);
+} catch (e) { names = []; }
 
 let actx = null, stream = null, worker = null, ocrP = null;
-let running = false, paused = false, cooldownUntil = 0;
-let candidate = '', hits = 0, lastShown = '';
+let running = false, paused = false, modalOpen = false, cooldownUntil = 0;
+let candidate = '', hits = 0, ignoreName = '', dupName = '';
+let digitalZoom = 2, torchOn = false, editing = -1, toastTimer = null, hintTimer = null;
 
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(names)); } catch (e) {} }
-function setMsg(t){ $('#msg').textContent = t; }
 function clean(s){ return (s || '').replace(/[^֐-׿a-zA-Z'\- ]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function listText(){ return names.map(x => x.n).join('\n'); }
+// Persistent state line under the camera (toast is for one-off events)
+function setStatus(t, kind = ''){ const s = $('#status'); s.textContent = t; s.className = kind; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-function beep(){
+// Short message shown over the camera, where the user is looking
+function toast(text, kind = ''){
+  const el = $('#toast');
+  el.textContent = text;
+  el.className = kind;
+  el.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+}
+
+function tone(freq, delay, dur){
   try {
     const o = actx.createOscillator(), g = actx.createGain();
-    o.frequency.value = 1900;
+    o.frequency.value = freq;
     g.gain.value = 0.3;
     o.connect(g); g.connect(actx.destination);
-    o.start(); o.stop(actx.currentTime + 0.12);
+    const t = actx.currentTime + delay;
+    o.start(t); o.stop(t + dur);
   } catch (e) {}
+}
+// Normal read: one high beep
+function beep(){
+  tone(1900, 0, 0.12);
   if (navigator.vibrate) navigator.vibrate(80);
+}
+// Repeated name: two low beeps, so it sounds different
+function beepDup(){
+  tone(600, 0, 0.12);
+  tone(600, 0.2, 0.12);
+  if (navigator.vibrate) navigator.vibrate([120, 80, 120]);
+}
+function pulse(){
+  $('#cam').classList.add('hit');
+  setTimeout(() => $('#cam').classList.remove('hit'), 450);
+}
+
+function openModal(o){
+  $('#mTitle').textContent = o.title;
+  $('#mText').textContent = o.text;
+  const ok = $('#mOk');
+  ok.textContent = o.ok;
+  ok.className = 'btn ' + (o.danger ? 'danger' : 'primary');
+  const cancel = $('#mCancel');
+  cancel.textContent = o.cancel || 'ביטול';
+  ok.onclick = () => { closeModal(); o.onOk(); };
+  cancel.onclick = () => { closeModal(); if (o.onCancel) o.onCancel(); };
+  $('#modal').hidden = false;
+  modalOpen = true;
+}
+function closeModal(){
+  $('#modal').hidden = true;
+  modalOpen = false;
 }
 
 function getOCR(){
   if (!window.Tesseract) throw new Error('מנוע הזיהוי לא נטען. בדוק חיבור לאינטרנט.');
   if (!ocrP) {
-    setMsg('טוען מנוע זיהוי (פעם ראשונה בלבד)…');
+    toast('טוען מנוע זיהוי (פעם ראשונה בלבד)…');
     ocrP = Tesseract.createWorker('heb', 1, {
       langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/heb/4.0.0_best_int'
     }).catch(err => { ocrP = null; throw err; });
@@ -101,19 +250,17 @@ function getOCR(){
   return ocrP;
 }
 
-// Name right after the "שם מקבל" label
+// Name from the phone-number line (name sits just above it), or from the "שם מקבל" label
 function extractName(text){
   const raw = text.split(/\n+/).map(s => s.trim()).filter(Boolean);
-  // Option 1: the recipient name sits right above the phone number
   const p = raw.findIndex(l => /0\d{8,9}/.test(l.replace(/[\s\-]/g, '')));
   if (p > 0) {
     for (let j = p - 1; j >= Math.max(0, p - 3); j--) {
       if (/\d/.test(raw[j])) continue;
       const c = clean(raw[j]);
-      if (c.length > 1 && HEB.test(c) && !SKIP.test(c) && !/טלפ/.test(c)) return c;
+      if (c.length > 1 && HEB.test(c) && !SKIP.test(c)) return c;
     }
   }
-  // Option 2: the "שם מקבל" label and the line after it
   const i = raw.findIndex(l => /מקב/.test(l));
   if (i === -1) return '';
   const inline = clean(raw[i].split('מקב').pop());
@@ -126,10 +273,10 @@ function extractName(text){
   return '';
 }
 
+// Crop the centre of the frame (digital zoom) and boost contrast for OCR
 function frameToCanvas(){
   const v = $('#video'), c = $('#c'), ctx = c.getContext('2d', { willReadFrequently: true });
   const vw = v.videoWidth, vh = v.videoHeight;
-  // Digital zoom: crop a smaller centre area when the phone has no optical zoom
   const sw = vw * 0.8 / digitalZoom, sh = vh * 0.7 / digitalZoom;
   const sx = vw / 2 - sw / 2, sy = vh / 2 - sh / 2;
   const s = Math.min(1, 1000 / sw);
@@ -151,8 +298,128 @@ function frameToCanvas(){
   return c;
 }
 
-// Zoom buttons: optical zoom if the phone supports it, otherwise digital crop
-let digitalZoom = 1;
+/* ---------- Scanning ---------- */
+function addEntry(name, dup){
+  names.push({ n: name, dup });
+  save();
+  render();
+}
+
+// A name already on the list: stop and ask the user before adding it again
+function askDuplicate(name){
+  dupName = name;
+  toast('כפילות: ' + name, 'warn');
+  beepDup();
+  openModal({
+    title: 'השם כבר ברשימה',
+    text: name + ' כבר נמצא ברשימה. להוסיף אותו שוב?',
+    ok: 'הוסף בכל זאת',
+    cancel: 'התעלם',
+    onOk: confirmDuplicate,
+    onCancel: () => closeDuplicate(false)
+  });
+}
+
+function closeDuplicate(added){
+  ignoreName = dupName;
+  dupName = '';
+  cooldownUntil = Date.now() + 1500;
+  if (!added) toast('לא נוסף', '');
+}
+
+function confirmDuplicate(){
+  const name = dupName;
+  addEntry(name, true);
+  beep();
+  pulse();
+  toast('נוסף כפול ✔ ' + name, 'warn');
+  closeDuplicate(true);
+}
+
+function handle(text){
+  $('#raw').textContent = text.split(/\n+/).filter(Boolean).slice(0, 10).join(' | ');
+  const name = extractName(text);
+  if (!name) { candidate = ''; hits = 0; ignoreName = ''; return; }
+  if (name === candidate) hits++;
+  else { candidate = name; hits = 1; }
+  // Accept only after the same name is read in two frames in a row
+  if (hits < 2) return;
+  candidate = ''; hits = 0;
+  if (name === ignoreName) return;
+  if (names.some(x => x.n === name)) { askDuplicate(name); return; }
+  addEntry(name, false);
+  beep();
+  pulse();
+  toast('נוסף ✔ ' + name, 'ok');
+  cooldownUntil = Date.now() + 1500;
+  ignoreName = name;
+}
+
+async function loop(){
+  while (running) {
+    if (paused || modalOpen || editing !== -1 || dupName || Date.now() < cooldownUntil || !$('#video').videoWidth) {
+      await sleep(120);
+      continue;
+    }
+    try {
+      const { data } = await worker.recognize(frameToCanvas());
+      handle(data.text || '');
+    } catch (e) {
+      toast('שגיאה בזיהוי: ' + (e.message || e), 'err');
+      await sleep(800);
+    }
+  }
+}
+
+$('#start').onclick = async () => {
+  const btn = $('#start');
+  btn.disabled = true;
+  btn.textContent = 'מתחיל…';
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    await actx.resume();
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } }, audio: false
+    });
+    $('#live').classList.add('on');
+    $('#liveText').textContent = 'מצלמה פעילה';
+    const v = $('#video');
+    v.srcObject = stream;
+    await v.play();
+    btn.hidden = true;
+    const track = stream.getVideoTracks()[0];
+    const caps = (track.getCapabilities && track.getCapabilities()) || {};
+    if (caps.torch) { $('#flash').hidden = false; await setTorch(true); }
+    setZoom(2);
+    worker = await getOCR();
+    running = true;
+    $('#hint').hidden = false;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { $('#hint').hidden = true; }, 4000);
+    setStatus('סורק… כוון את השם למסגרת');
+    loop();
+  } catch (e) {
+    btn.disabled = false;
+    btn.textContent = '▶ התחל סריקה';
+    toast('שגיאה: ' + (e.message || e), 'err');
+  }
+};
+
+/* ---------- Flash ---------- */
+async function setTorch(on){
+  const track = stream && stream.getVideoTracks()[0];
+  if (!track) return;
+  try {
+    await track.applyConstraints({ advanced: [{ torch: on }] });
+    torchOn = on;
+  } catch (e) {
+    torchOn = false;
+  }
+  $('#flash').classList.toggle('on', torchOn);
+}
+$('#flash').onclick = () => setTorch(!torchOn);
+
+/* ---------- Zoom ---------- */
 function setZoom(z){
   document.querySelectorAll('.zb').forEach(b => b.classList.toggle('on', Number(b.dataset.z) === z));
   const t = stream && stream.getVideoTracks()[0];
@@ -165,156 +432,141 @@ function setZoom(z){
   }
 }
 document.querySelectorAll('.zb').forEach(b => b.onclick = () => setZoom(Number(b.dataset.z)));
-setZoom(1);
-
-function accept(name){
-  if (names.includes(name)) {
-    if (lastShown !== name) { setMsg('כבר ברשימה: ' + name); lastShown = name; }
-    cooldownUntil = Date.now() + 1200;
-    return;
-  }
-  names.push(name);
-  save();
-  render();
-  beep();
-  lastShown = name;
-  setMsg('נוסף ✔ ' + name);
-  cooldownUntil = Date.now() + 1500;
-}
-
-function handle(text){
-  // Show what the reader sees, to help debug recognition
-  $('#raw').textContent = 'נקרא: ' + text.split(/\n+/).filter(Boolean).slice(0, 10).join(' | ');
-  const name = extractName(text);
-  if (!name) { candidate = ''; hits = 0; return; }
-  if (name === candidate) hits++;
-  else { candidate = name; hits = 1; }
-  // Accept only after the same name is read in two frames in a row
-  if (hits >= 2) {
-    accept(name);
-    candidate = ''; hits = 0;
-  }
-}
-
-async function loop(){
-  while (running) {
-    if (paused || Date.now() < cooldownUntil || !$('#video').videoWidth) {
-      await sleep(120);
-      continue;
-    }
-    try {
-      const { data } = await worker.recognize(frameToCanvas());
-      handle(data.text || '');
-    } catch (e) {
-      setMsg('שגיאה בזיהוי: ' + (e.message || e));
-      await sleep(800);
-    }
-  }
-}
-
-$('#start').onclick = async () => {
-  $('#start').disabled = true;
-  try {
-    actx = new (window.AudioContext || window.webkitAudioContext)();
-    await actx.resume();
-    setMsg('מפעיל מצלמה…');
-    stream = await navigator.mediaDevices.getUserMedia({
-      video: { facingMode: { ideal: 'environment' } }, audio: false
-    });
-    const v = $('#video');
-    v.srcObject = stream;
-    await v.play();
-    $('#start').hidden = true;
-    // Flash on by default when the phone supports it
-    const caps = (stream.getVideoTracks()[0].getCapabilities && stream.getVideoTracks()[0].getCapabilities()) || {};
-    if (caps.torch) {
-      $('#torch').style.display = 'block';
-      await setTorch(true);
-    }
-    worker = await getOCR();
-    running = true;
-    setMsg('סורק… כוון את השם למסגרת');
-    loop();
-  } catch (e) {
-    $('#start').disabled = false;
-    setMsg('שגיאה: ' + (e.message || e));
-  }
-};
-
-/* ---------- Flash ---------- */
-let torchOn = false;
-async function setTorch(on){
-  const track = stream && stream.getVideoTracks()[0];
-  if (!track) return;
-  try {
-    await track.applyConstraints({ advanced: [{ torch: on }] });
-    torchOn = on;
-  } catch (e) {
-    torchOn = false;
-  }
-  $('#torch').style.background = torchOn ? '#ffd54a' : '#444';
-  $('#torch').style.color = torchOn ? '#000' : '#fff';
-}
-$('#torch').onclick = () => setTorch(!torchOn);
 
 /* ---------- List ---------- */
+function startEdit(li, i){
+  if (editing !== -1) return;
+  editing = i;
+  const wasPaused = paused;
+  paused = true;
+  const nm = li.querySelector('.nm');
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.value = names[i].n;
+  inp.className = 'edit';
+  let done = false;
+  const finish = keep => {
+    if (done) return;
+    done = true;
+    const v = clean(inp.value);
+    if (keep && v) names[i].n = v;
+    editing = -1;
+    paused = wasPaused;
+    save();
+    render();
+  };
+  inp.onkeydown = e => {
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') finish(false);
+  };
+  inp.onblur = () => finish(true);
+  nm.replaceWith(inp);
+  inp.focus();
+  inp.select();
+}
+
+// Newest first, so the name just added is at the top
 function render(){
   const ol = $('#list');
   ol.innerHTML = '';
-  names.forEach((n, i) => {
+  for (let i = names.length - 1; i >= 0; i--) {
+    const x = names[i];
     const li = document.createElement('li');
-    const num = document.createElement('span'); num.className = 'n'; num.textContent = (i + 1) + '.';
-    const nm = document.createElement('span'); nm.textContent = n;
-    const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕';
-    x.setAttribute('aria-label', 'מחק');
-    x.onclick = () => { names.splice(i, 1); save(); render(); };
-    li.append(num, nm, x);
+    if (x.dup) li.classList.add('dup');
+
+    const num = document.createElement('span');
+    num.className = 'num';
+    num.textContent = i + 1;
+
+    const nm = document.createElement('span');
+    nm.className = 'nm';
+    nm.textContent = x.n;
+
+    li.append(num, nm);
+
+    if (x.dup) {
+      const badge = document.createElement('span');
+      badge.className = 'badge';
+      badge.textContent = 'כפול';
+      li.append(badge);
+    }
+
+    const pen = document.createElement('button');
+    pen.className = 'ib';
+    pen.innerHTML = ICON_PEN;
+    pen.setAttribute('aria-label', 'ערוך');
+    pen.onclick = () => startEdit(li, i);
+
+    const del = document.createElement('button');
+    del.className = 'ib del';
+    del.innerHTML = ICON_X;
+    del.setAttribute('aria-label', 'מחק');
+    del.onclick = () => { names.splice(i, 1); save(); render(); };
+
+    li.append(pen, del);
     ol.append(li);
-  });
+  }
   const has = names.length > 0;
-  $('#count').textContent = has ? names.length + ' שמות ברשימה' : 'הרשימה ריקה';
+  $('#total').textContent = names.length;
+  $('#empty').hidden = has;
+  $('#clear').classList.toggle('off', !has);
   $('#copy').classList.toggle('off', !has);
   const wa = $('#wa');
-  wa.href = has ? 'https://wa.me/?text=' + encodeURIComponent(names.join('\n')) : '#';
+  wa.href = has ? 'https://wa.me/?text=' + encodeURIComponent(listText()) : '#';
   wa.classList.toggle('off', !has);
 }
 
 async function copyList(){
-  const text = names.join('\n');
+  const text = listText();
   let ok = false;
   try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {}
   if (!ok) {
     const t = document.createElement('textarea');
-    t.value = text; t.style.position = 'fixed'; t.style.opacity = '0';
-    document.body.append(t); t.select();
+    t.value = text;
+    t.style.position = 'fixed';
+    t.style.opacity = '0';
+    document.body.append(t);
+    t.select();
     try { ok = document.execCommand('copy'); } catch (e) {}
     t.remove();
   }
-  setMsg(ok ? 'הרשימה הועתקה ✔' : 'ההעתקה נכשלה');
+  toast(ok ? 'הרשימה הועתקה ✔' : 'ההעתקה נכשלה', ok ? 'ok' : 'err');
+}
+
+// Clear all needs a confirmation dialog
+function clearAll(){
+  names = [];
+  dupName = '';
+  save();
+  render();
+  toast('הרשימה נוקתה', '');
 }
 
 $('#copy').onclick = copyList;
+$('#clear').onclick = () => {
+  if (!names.length) return;
+  openModal({
+    title: 'למחוק את כל הרשימה?',
+    text: 'כל השמות ימחקו מהמכשיר. אי אפשר לבטל את זה.',
+    ok: 'מחק הכל',
+    danger: true,
+    onOk: clearAll
+  });
+};
 
 $('#pause').onclick = () => {
   paused = !paused;
-  $('#pause').textContent = paused ? '▶ המשך' : '⏸ השהה';
-  if (running) setMsg(paused ? 'הסריקה מושהית' : 'סורק… כוון את השם למסגרת');
+  setPauseButton();
+  if (running) setStatus(paused ? 'הסריקה מושהית' : 'סורק… כוון את השם למסגרת', paused ? 'warn' : '');
 };
+function setPauseButton(){
+  $('#pause').innerHTML = (paused ? ICON_PLAY : ICON_PAUSE) + (paused ? 'המשך' : 'השהה');
+}
 
-let clearArmed = false;
-$('#clear').onclick = () => {
-  const b = $('#clear');
-  if (!names.length) return;
-  if (!clearArmed) {
-    clearArmed = true;
-    b.textContent = 'לחץ שוב לאישור';
-    setTimeout(() => { clearArmed = false; b.textContent = 'נקה הכל'; }, 3000);
-    return;
-  }
-  names = []; save(); render();
-  clearArmed = false; b.textContent = 'נקה הכל';
-  setMsg('הרשימה נוקתה');
-};
+// Static button labels with icons
+$('#copy').innerHTML = ICON_COPY + 'העתק רשימה';
+$('#wa').innerHTML = ICON_CHAT + 'לוואטסאפ';
+setPauseButton();
 
 render();
 </script>
